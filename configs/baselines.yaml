@@ -1,0 +1,45 @@
+# Tuned Baseline Hyperparameters per Classical Environment
+# Middle values of `configs/ablations.yaml` match these baselines so the
+# 5-hyperparameter OFAT study reuses the baseline run without duplicate compute.
+
+CartPole-v1:
+  num_episodes: 350
+  gamma: 0.99
+  eps_start: 1.0
+  eps_end: 0.02
+  eps_decay: 2500.0
+  lr: 0.001
+  memory_size: 20000
+  batch_size: 64
+  hidden_dim: 128
+  target_update_mode: soft
+  tau: 0.005
+  seed: 42
+
+Acrobot-v1:
+  num_episodes: 400
+  gamma: 0.99
+  eps_start: 1.0
+  eps_end: 0.02
+  eps_decay: 8000.0
+  lr: 0.001
+  memory_size: 20000
+  batch_size: 64
+  hidden_dim: 128
+  target_update_mode: soft
+  tau: 0.005
+  seed: 42
+
+MountainCar-v0:
+  num_episodes: 600
+  gamma: 0.99
+  eps_start: 1.0
+  eps_end: 0.02
+  eps_decay: 12000.0
+  lr: 0.001
+  memory_size: 20000
+  batch_size: 64
+  hidden_dim: 128
+  target_update_mode: soft
+  tau: 0.01
+  seed: 42

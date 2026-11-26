@@ -1,0 +1,28 @@
+# Controlled One-Factor-At-A-Time (OFAT) Hyperparameter Sweep Grids
+# Covers all 5 required hyperparameters from Assignment 3 Summary Item #8:
+#   1. gamma        (Discount Factor)
+#   2. eps_decay    (Epsilon Decay Rate, in environment steps)
+#   3. lr           (NN Learning Rate)
+#   4. memory_size  (Replay Memory Size)
+#   5. batch_size   (Learning Batch Size)
+
+CartPole-v1:
+  gamma: [0.90, 0.99, 0.999]
+  eps_decay: [500.0, 2500.0, 10000.0]
+  lr: [0.0001, 0.001, 0.01]
+  memory_size: [2000, 20000, 100000]
+  batch_size: [32, 64, 256]
+
+Acrobot-v1:
+  gamma: [0.90, 0.99, 0.999]
+  eps_decay: [1500.0, 8000.0, 25000.0]
+  lr: [0.0001, 0.001, 0.01]
+  memory_size: [2000, 20000, 100000]
+  batch_size: [32, 64, 256]
+
+MountainCar-v0:
+  gamma: [0.90, 0.99, 0.999]
+  eps_decay: [2000.0, 12000.0, 35000.0]
+  lr: [0.0001, 0.001, 0.01]
+  memory_size: [2000, 20000, 100000]
+  batch_size: [32, 64, 256]
