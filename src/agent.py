@@ -1,24 +1,17 @@
-"""DQN & Double DQN (DDQN) Agent Implementation.
-
-Source of truth: `06_Q_Learning.pdf` (Slides 26-31 & 42-49), fixing lecture slide code bugs:
-1. Slide 29: Uses instance `self.steps_done` in exponential epsilon decay instead of broken globals.
-2. Slide 30-31: Concatenates batched tensors properly and masks `terminated=True` (`next_state=None`)
-   while still bootstrapping `truncated=True` time-limit states.
-3. Slide 31 & 47: Wraps target Q-value calculations in `with torch.no_grad():`.
-4. Slide 47-48: Uses `.argmax(dim=1, keepdim=True)` + `.gather(1, next_actions).squeeze(1)` instead
-   of `.argmax(1)[0]` (which indexed scalar batch item 0 and crashed `gather`).
+"""
+DQN & Double DQN (DDQN) Agent Implementation.
 """
 
 from __future__ import annotations
 
 import math
-from pathlib import Path
 import random
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 import torch
-import torch.nn as nn
+from torch import nn
 
 from src.models import DQN
 from src.replay_buffer import ReplayMemory
@@ -69,16 +62,20 @@ class DQNAgent:
         self.target_update_mode = target_update_mode
         self.tau = float(tau)
         self.target_update_freq = int(target_update_freq)
-        self.grad_clip_value = float(grad_clip_value) if grad_clip_value is not None else None
+        self.grad_clip_value = (
+            float(grad_clip_value) if grad_clip_value is not None else None
+        )
         self.device = torch.device(device)
         self.seed = int(seed)
 
         self.rng = random.Random(self.seed)
 
-        # Slide 27: Policy Q-Network (theta_1)
-        self.policy_net = DQN(self.n_observations, self.n_actions, self.hidden_dim).to(self.device)
+        # theta_1
+        self.policy_net = DQN(self.n_observations, self.n_actions, self.hidden_dim).to(
+            self.device
+        )
 
-        # Slides 43-49: Second Q-Network (Target Net, theta_2) used in DDQN
+        # theta_2 used in DDQN
         if self.algo == "ddqn":
             self.target_net: DQN | None = DQN(
                 self.n_observations, self.n_actions, self.hidden_dim
@@ -91,7 +88,6 @@ class DQNAgent:
         self.optimizer = torch.optim.AdamW(
             self.policy_net.parameters(), lr=self.lr, amsgrad=True
         )
-        # Slides 31, 47, 48: Huber Loss (SmoothL1Loss)
         self.criterion = nn.SmoothL1Loss()
         self.memory = ReplayMemory(self.memory_size)
 
@@ -100,7 +96,7 @@ class DQNAgent:
 
     @property
     def current_epsilon(self) -> float:
-        """Exponentially decayed exploration rate (Slide 28-29)."""
+        """Exponentially decayed exploration rate."""
         if self.eps_decay <= 0:
             return self.eps_end
         return self.eps_end + (self.eps_start - self.eps_end) * math.exp(
@@ -143,19 +139,20 @@ class DQNAgent:
         non_final_mask: torch.Tensor,
         non_final_next_states: torch.Tensor | None,
     ) -> torch.Tensor:
-        """Compute Bellman TD targets for DQN (Slide 31) or DDQN (Slides 44-48)."""
+        """Compute Bellman TD targets for DQN or DDQN ."""
         batch_len = reward_batch.shape[0]
-        next_state_values = torch.zeros(batch_len, device=self.device, dtype=torch.float32)
+        next_state_values = torch.zeros(
+            batch_len, device=self.device, dtype=torch.float32
+        )
 
         if non_final_next_states is not None and bool(non_final_mask.any()):
             with torch.no_grad():
                 if self.algo == "dqn":
-                    # Lecture DQN (Slide 31): single Q-network max over next actions
+                    # single Q-network max over next actions
                     next_state_values[non_final_mask] = (
                         self.policy_net(non_final_next_states).max(dim=1).values
                     )
                 else:
-                    # Lecture DDQN (Slides 44-48):
                     # 1. Policy Net selects greedy next action a* = argmax_a' Q(s', a'; theta_1)
                     # 2. Target Net evaluates Q(s', a*; theta_2)
                     assert self.target_net is not None
@@ -181,7 +178,9 @@ class DQNAgent:
             reward_batch,
             non_final_mask,
             non_final_next_states,
-        ) = self.memory.sample_tensors(self.batch_size, device=self.device, rng=self.rng)
+        ) = self.memory.sample_tensors(
+            self.batch_size, device=self.device, rng=self.rng
+        )
 
         # Current Q(s, a) predicted by Policy Net
         q_current = self.policy_net(state_batch).gather(1, action_batch)
@@ -193,13 +192,13 @@ class DQNAgent:
             non_final_next_states=non_final_next_states,
         )
 
-        # Huber Loss (Slides 31, 47, 48)
+        # Huber Loss
         loss = self.criterion(q_current, q_target.unsqueeze(1))
 
         self.optimizer.zero_grad()
         loss.backward()
 
-        # In-place gradient value clipping (Slide 48: Clipped DDQN)
+        # In-place gradient value clipping (Clipped DDQN)
         if self.grad_clip_value is not None:
             torch.nn.utils.clip_grad_value_(
                 self.policy_net.parameters(), self.grad_clip_value
@@ -208,7 +207,7 @@ class DQNAgent:
         self.optimizer.step()
         self.optimization_steps += 1
 
-        # Update Target Net if DDQN (Slide 46-47)
+        # Update Target Net if DDQN
         self.update_target_network()
 
         with torch.no_grad():
@@ -222,7 +221,7 @@ class DQNAgent:
         }
 
     def update_target_network(self) -> None:
-        """Synchronize `target_net` via Polyak soft averaging or periodic hard copy (Slide 47)."""
+        """Synchronize `target_net` via Polyak soft averaging or periodic hard copy."""
         if self.target_net is None:
             return
 
@@ -280,7 +279,10 @@ class DQNAgent:
         payload = torch.load(Path(path), map_location=device, weights_only=False)
         agent = cls(**payload["agent_kwargs"], device=device)
         agent.policy_net.load_state_dict(payload["policy_state_dict"])
-        if agent.target_net is not None and payload.get("target_state_dict") is not None:
+        if (
+            agent.target_net is not None
+            and payload.get("target_state_dict") is not None
+        ):
             agent.target_net.load_state_dict(payload["target_state_dict"])
             agent.target_net.eval()
         agent.steps_done = int(payload.get("steps_done", 0))
@@ -290,4 +292,6 @@ class DQNAgent:
     def _prepare_state(self, state: np.ndarray | torch.Tensor) -> torch.Tensor:
         if isinstance(state, torch.Tensor):
             return state.to(device=self.device, dtype=torch.float32).reshape(1, -1)
-        return torch.as_tensor(state, dtype=torch.float32, device=self.device).reshape(1, -1)
+        return torch.as_tensor(state, dtype=torch.float32, device=self.device).reshape(
+            1, -1
+        )

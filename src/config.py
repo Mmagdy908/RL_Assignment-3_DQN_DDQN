@@ -15,27 +15,27 @@ class ExperimentConfig:
 
     # Environment & algorithm
     env_id: str = "CartPole-v1"
-    algo: str = "ddqn"  # "dqn" (Slide 31 single-net) or "ddqn" (Slides 42-49 double-net)
+    algo: str = "ddqn"  # "dqn"  or "ddqn"
     seed: int = 42
 
     # Training schedule
     num_episodes: int = 350
 
     # 5 Core Assignment Hyperparameters (Summary Item #8)
-    gamma: float = 0.99          # 1. Discount Factor
-    eps_decay: float = 2500.0    # 2. Epsilon Decay Rate (in environment steps)
-    lr: float = 1e-3             # 3. NN Learning Rate
-    memory_size: int = 20000     # 4. Replay Memory Size
-    batch_size: int = 64         # 5. Learning Batch Size
+    gamma: float = 0.99  # 1. Discount Factor
+    eps_decay: float = 2500.0  # 2. Epsilon Decay Rate (in environment steps)
+    lr: float = 1e-3  # 3. NN Learning Rate
+    memory_size: int = 20000  # 4. Replay Memory Size
+    batch_size: int = 64  # 5. Learning Batch Size
 
-    # Exploration bounds & network / target update settings (`06_Q_Learning.pdf` Slides 27-49)
+    # Exploration bounds & network / target update settings
     eps_start: float = 1.0
     eps_end: float = 0.02
     hidden_dim: int = 128
-    target_update_mode: str = "soft"  # "soft" (Polyak tau, Slide 47 #2) or "hard" (Slide 47 #1)
+    target_update_mode: str = "soft"  # "soft"  or "hard"
     tau: float = 0.005
     target_update_freq: int = 200
-    grad_clip_value: float | None = 100.0  # Slide 48 Clipped DDQN (`None` disables clipping)
+    grad_clip_value: float | None = 100.0
     device: str = "cpu"
 
     # Weights & Biases & output paths
@@ -49,7 +49,12 @@ class ExperimentConfig:
 
     def with_overrides(self, **kwargs: Any) -> "ExperimentConfig":
         """Return a new ExperimentConfig with specified fields updated."""
-        valid = {k: v for k, v in kwargs.items() if v is not None or k in ("grad_clip_value", "wandb_group", "run_name", "tags")}
+        valid = {
+            k: v
+            for k, v in kwargs.items()
+            if v is not None
+            or k in ("grad_clip_value", "wandb_group", "run_name", "tags")
+        }
         return replace(self, **valid)
 
     def to_dict(self) -> dict[str, Any]:
@@ -73,8 +78,11 @@ def load_baseline_config(
     env_cfg["env_id"] = env_id
     env_cfg["algo"] = algo.lower()
 
-    # Follow `06_Q_Learning.pdf` Slide 31 vs Slide 48-49 defaults unless explicitly overridden:
-    if env_cfg["algo"] == "dqn" and "grad_clip_value" not in overrides and "grad_clip_value" not in env_cfg:
+    if (
+        env_cfg["algo"] == "dqn"
+        and "grad_clip_value" not in overrides
+        and "grad_clip_value" not in env_cfg
+    ):
         env_cfg["grad_clip_value"] = None
 
     cfg = ExperimentConfig(**env_cfg)

@@ -3,15 +3,14 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
 import random
+from pathlib import Path
 from typing import Callable
 
 import gymnasium as gym
-from gymnasium.wrappers import RecordVideo
 import numpy as np
 import torch
-
+from gymnasium.wrappers import RecordVideo
 
 CLASSIC_ENVIRONMENTS: tuple[str, ...] = (
     "CartPole-v1",
@@ -50,7 +49,9 @@ def make_env(
     if video_dir is not None:
         out_dir = Path(video_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
-        trigger = episode_trigger if episode_trigger is not None else (lambda ep: ep == 0)
+        trigger = (
+            episode_trigger if episode_trigger is not None else (lambda ep: ep == 0)
+        )
         prefix = name_prefix or env_id
         env = RecordVideo(
             env,

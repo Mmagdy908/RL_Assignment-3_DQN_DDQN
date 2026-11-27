@@ -1,20 +1,13 @@
-"""Experience Replay Memory.
-
-Source of truth: `06_Q_Learning.pdf` (Slide 30) + PyTorch DQN Tutorial fixes:
-- Properly concatenates sampled tensors into `(batch_size, ...)` batches.
-- Stores `next_state = None` strictly when `terminated=True` (true goal/fail),
-  preserving bootstrapping when `truncated=True` (episode time limit reached).
-"""
+"""Experience Replay Memory."""
 
 from __future__ import annotations
 
-from collections import deque, namedtuple
 import random
+from collections import deque, namedtuple
 from typing import Sequence
 
 import numpy as np
 import torch
-
 
 Transition = namedtuple("Transition", ("state", "action", "next_state", "reward"))
 
@@ -49,7 +42,7 @@ class ReplayMemory:
     def sample(
         self, batch_size: int, rng: random.Random | None = None
     ) -> list[Transition]:
-        """Uniformly sample `batch_size` transitions (Slide 30 API)."""
+        """Uniformly sample `batch_size` transitions."""
         sampler = rng.sample if rng is not None else random.sample
         return sampler(self.memory, batch_size)
 
@@ -58,7 +51,9 @@ class ReplayMemory:
         batch_size: int,
         device: torch.device | str = "cpu",
         rng: random.Random | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[
+        torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor | None
+    ]:
         """Sample a batch and unpack directly into device tensors.
 
         Returns:
@@ -87,13 +82,21 @@ class ReplayMemory:
         else:
             non_final_next_states = None
 
-        return state_batch, action_batch, reward_batch, non_final_mask, non_final_next_states
+        return (
+            state_batch,
+            action_batch,
+            reward_batch,
+            non_final_mask,
+            non_final_next_states,
+        )
 
     def __len__(self) -> int:
         return len(self.memory)
 
     @staticmethod
-    def _to_state_tensor(x: torch.Tensor | np.ndarray | Sequence[float]) -> torch.Tensor:
+    def _to_state_tensor(
+        x: torch.Tensor | np.ndarray | Sequence[float],
+    ) -> torch.Tensor:
         if isinstance(x, torch.Tensor):
             t = x.detach().to(dtype=torch.float32, device="cpu")
         else:

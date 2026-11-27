@@ -25,13 +25,21 @@ def parse_args() -> argparse.Namespace:
         type=str,
         default="ddqn",
         choices=["dqn", "ddqn"],
-        help="Algorithm variant ('dqn' single-net Slide 31 or 'ddqn' double-net Slides 42-49).",
+        help="Algorithm variant ('dqn' single-net or 'ddqn' double-net).",
     )
-    parser.add_argument("--episodes", type=int, default=None, help="Number of training episodes.")
+    parser.add_argument(
+        "--episodes", type=int, default=None, help="Number of training episodes."
+    )
     parser.add_argument("--gamma", type=float, default=None, help="Discount factor.")
-    parser.add_argument("--eps-decay", type=float, default=None, help="Epsilon decay rate (steps).")
-    parser.add_argument("--lr", type=float, default=None, help="Neural network learning rate.")
-    parser.add_argument("--memory-size", type=int, default=None, help="Replay memory capacity.")
+    parser.add_argument(
+        "--eps-decay", type=float, default=None, help="Epsilon decay rate (steps)."
+    )
+    parser.add_argument(
+        "--lr", type=float, default=None, help="Neural network learning rate."
+    )
+    parser.add_argument(
+        "--memory-size", type=int, default=None, help="Replay memory capacity."
+    )
     parser.add_argument("--batch-size", type=int, default=None, help="Mini-batch size.")
     parser.add_argument("--seed", type=int, default=None, help="Random seed.")
     parser.add_argument(
@@ -41,7 +49,9 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="Target network sync strategy for DDQN.",
     )
-    parser.add_argument("--tau", type=float, default=None, help="Polyak soft-update coefficient.")
+    parser.add_argument(
+        "--tau", type=float, default=None, help="Polyak soft-update coefficient."
+    )
     parser.add_argument(
         "--wandb-project",
         type=str,
@@ -55,7 +65,9 @@ def parse_args() -> argparse.Namespace:
         choices=["auto", "online", "offline", "disabled"],
         help="Weights & Biases logging mode.",
     )
-    parser.add_argument("--run-name", type=str, default=None, help="Custom run identifier.")
+    parser.add_argument(
+        "--run-name", type=str, default=None, help="Custom run identifier."
+    )
     parser.add_argument(
         "--eval-episodes",
         type=int,

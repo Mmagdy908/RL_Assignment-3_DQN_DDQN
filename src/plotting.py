@@ -22,7 +22,6 @@ import seaborn as sns
 from src.env_utils import CLASSIC_ENVIRONMENTS, get_env_specs
 from src.trainer import HYPERPARAM_LABELS
 
-
 sns.set_theme(style="whitegrid", context="notebook", palette="deep")
 
 
@@ -90,7 +89,9 @@ def plot_dqn_vs_ddqn(
         raw_r = run["history"]["episode_reward"]
         avg_r = run["history"]["moving_avg_reward_20"]
         ax0.plot(ep, raw_r, color=colors[label], alpha=0.20, linewidth=1.0)
-        ax0.plot(ep, avg_r, color=colors[label], linewidth=2.3, label=f"{label} (20-ep avg)")
+        ax0.plot(
+            ep, avg_r, color=colors[label], linewidth=2.3, label=f"{label} (20-ep avg)"
+        )
     ax0.set_title(f"{env_id}: Training Return (DQN vs. DDQN)", fontweight="bold")
     ax0.set_xlabel("Episode")
     ax0.set_ylabel("Episode Return")
@@ -101,8 +102,12 @@ def plot_dqn_vs_ddqn(
     for label, run in (("DQN", dqn), ("DDQN", ddqn)):
         ep = run["history"]["episode"]
         mean_q = run["history"]["mean_q"]
-        ax1.plot(ep, mean_q, color=colors[label], linewidth=2.1, label=f"{label} Mean Q(s,a)")
-    ax1.set_title(f"{env_id}: Predicted Q-Values (Maximization Bias)", fontweight="bold")
+        ax1.plot(
+            ep, mean_q, color=colors[label], linewidth=2.1, label=f"{label} Mean Q(s,a)"
+        )
+    ax1.set_title(
+        f"{env_id}: Predicted Q-Values (Maximization Bias)", fontweight="bold"
+    )
     ax1.set_xlabel("Episode")
     ax1.set_ylabel("Mean Batch Q(s, a)")
     ax1.legend()
@@ -127,7 +132,12 @@ def plot_dqn_vs_ddqn(
     ax2.set_ylabel("Seconds")
     ax2.set_ylim(0, max(times) * 1.25 + 1e-3)
 
-    fig.suptitle(f"Question 1 — DQN vs. DDQN Comparison on {env_id}", fontsize=13, fontweight="bold", y=1.03)
+    fig.suptitle(
+        f"Question 1 — DQN vs. DDQN Comparison on {env_id}",
+        fontsize=13,
+        fontweight="bold",
+        y=1.03,
+    )
     fig.tight_layout()
 
     if save_dir is not None:
@@ -148,7 +158,9 @@ def plot_test_stability(
         items = [_load_if_path(x) for x in eval_summaries]
 
     if not items:
-        raise ValueError("`eval_summaries` must contain at least one evaluation result.")
+        raise ValueError(
+            "`eval_summaries` must contain at least one evaluation result."
+        )
 
     env_id = items[0]["env_id"]
     fig, axes = plt.subplots(1, 2, figsize=(14.5, 4.8))
@@ -184,9 +196,18 @@ def plot_test_stability(
             alpha=0.15,
         )
         for ep_i, d_val in zip(episodes, durs):
-            records.append({"Algorithm": algo_label, "Episode": int(ep_i), "Duration": float(d_val)})
+            records.append(
+                {
+                    "Algorithm": algo_label,
+                    "Episode": int(ep_i),
+                    "Duration": float(d_val),
+                }
+            )
 
-    ax0.set_title(f"{env_id}: Test Episode Duration Across {len(items[0]['durations'])} Episodes", fontweight="bold")
+    ax0.set_title(
+        f"{env_id}: Test Episode Duration Across {len(items[0]['durations'])} Episodes",
+        fontweight="bold",
+    )
     ax0.set_xlabel("Test Episode Index")
     ax0.set_ylabel("Episode Duration (Steps)")
     ax0.legend()
@@ -214,7 +235,9 @@ def plot_test_stability(
         jitter=0.15,
         ax=ax1,
     )
-    ax1.set_title(f"{env_id}: Test Episode Duration Spread & Stability", fontweight="bold")
+    ax1.set_title(
+        f"{env_id}: Test Episode Duration Spread & Stability", fontweight="bold"
+    )
     ax1.set_xlabel("Trained Agent")
     ax1.set_ylabel("Episode Duration (Steps)")
 

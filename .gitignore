@@ -25,3 +25,6 @@ tmp/
 !charts/.gitkeep
 !results/.gitkeep
 !checkpoints/.gitkeep
+.agents/
+
+tests/

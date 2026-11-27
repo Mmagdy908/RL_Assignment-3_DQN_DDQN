@@ -2,29 +2,28 @@
 
 Implements:
 - `train_agent`: Trains DQN or DDQN with Weights & Biases + local JSON tracking.
-- `evaluate_agent`: Runs 100 greedy test episodes and tracks episode durations (Summary #7).
-- `record_agent_video`: Records compact `.mp4` clips via `RecordVideo` (Summary #9).
-- `run_hyperparameter_ablations`: Controlled 5-hyperparameter OFAT study (Summary #8, Q3).
-- `run_dqn_vs_ddqn`: Head-to-head DQN vs. DDQN benchmark (Summary #6, Q1).
+- `evaluate_agent`: Runs 100 greedy test episodes and tracks episode durations.
+- `record_agent_video`: Records compact `.mp4` clips via `RecordVideo`.
+- `run_hyperparameter_ablations`: Controlled 5-hyperparameter OFAT study.
+- `run_dqn_vs_ddqn`: Head-to-head DQN vs. DDQN benchmark.
 """
 
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import time
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pandas as pd
 from tqdm.auto import tqdm
-import wandb
 
+import wandb
 from scripts.wandb_quickstart import is_wandb_authenticated
 from src.agent import DQNAgent
 from src.config import ExperimentConfig, load_ablation_grid, load_baseline_config
 from src.env_utils import get_env_specs, make_env, set_global_seeds
-
 
 HYPERPARAM_LABELS: dict[str, str] = {
     "gamma": "Discount Factor (gamma)",
@@ -55,7 +54,9 @@ def _build_run_slug(config: ExperimentConfig) -> str:
     return f"{config.env_id}_{config.algo}_seed{config.seed}"
 
 
-def _is_episode_success(env_id: str, terminated: bool, truncated: bool, duration: int) -> bool:
+def _is_episode_success(
+    env_id: str, terminated: bool, truncated: bool, duration: int
+) -> bool:
     """Determine whether an episode solved the task under standard classic-control rules."""
     if env_id.startswith("CartPole"):
         # Surviving the full 500-step horizon (truncated without falling) is optimal
@@ -260,7 +261,9 @@ def train_agent(
             "env_id": config.env_id,
             "algo": config.algo,
             "episode": config.num_episodes,
-            "moving_avg_reward_20": moving_avg_rewards[-1] if moving_avg_rewards else 0.0,
+            "moving_avg_reward_20": moving_avg_rewards[-1]
+            if moving_avg_rewards
+            else 0.0,
             "config": config.to_dict(),
         },
     )
@@ -349,7 +352,9 @@ def evaluate_agent(
         default_label = f"{resolved_env_id}_{agent.algo}"
 
     if not resolved_env_id:
-        raise ValueError("`env_id` must be provided when evaluating an in-memory DQNAgent.")
+        raise ValueError(
+            "`env_id` must be provided when evaluating an in-memory DQNAgent."
+        )
 
     label = run_label or default_label
     out_dir = Path(results_dir)
@@ -444,11 +449,21 @@ def evaluate_agent(
             name=f"{label}-eval-{num_episodes}",
             tags=[resolved_env_id, agent.algo.upper(), "eval-100"],
             mode=wb_mode,
-            config={"env_id": resolved_env_id, "algo": agent.algo, "num_episodes": num_episodes},
+            config={
+                "env_id": resolved_env_id,
+                "algo": agent.algo,
+                "num_episodes": num_episodes,
+            },
             reinit=True,
         )
         for idx, (d, r) in enumerate(zip(durations, rewards), start=1):
-            wandb.log({"test_episode": idx, "eval/episode_duration": d, "eval/episode_reward": r})
+            wandb.log(
+                {
+                    "test_episode": idx,
+                    "eval/episode_duration": d,
+                    "eval/episode_reward": r,
+                }
+            )
         wb_run.summary["eval/mean_duration"] = summary["mean_duration"]
         wb_run.summary["eval/std_duration"] = summary["std_duration"]
         wb_run.summary["eval/mean_reward"] = summary["mean_reward"]
@@ -479,7 +494,9 @@ def record_agent_video(
         resolved_env_id = env_id
 
     if not resolved_env_id:
-        raise ValueError("`env_id` must be specified when recording an in-memory agent.")
+        raise ValueError(
+            "`env_id` must be specified when recording an in-memory agent."
+        )
 
     target_folder = Path(video_dir) / resolved_env_id / agent.algo
     target_folder.mkdir(parents=True, exist_ok=True)
@@ -537,7 +554,7 @@ def run_hyperparameter_ablations(
     num_episodes_override: int | None = None,
     progress_bar: bool = True,
 ) -> dict[str, Any]:
-    """Run controlled One-Factor-At-A-Time (OFAT) sweeps across all 5 required hyperparameters.
+    """Run controlled One-Factor-At-A-Time sweeps across all 5 required hyperparameters.
 
     Reuses the shared baseline run across all 5 hyperparameter groups so 3 values x 5 params
     requires only 11 runs instead of 15 while producing complete 3-curve comparisons per parameter.
@@ -585,7 +602,12 @@ def run_hyperparameter_ablations(
                     **{
                         param_name: val,
                         "run_name": f"{env_id}_{algo}_ablation_{param_name}_{val_tag}",
-                        "tags": [env_id, algo.upper(), "ablation", f"sweep:{param_name}"],
+                        "tags": [
+                            env_id,
+                            algo.upper(),
+                            "ablation",
+                            f"sweep:{param_name}",
+                        ],
                     }
                 )
                 run_res = train_agent(variant_cfg, progress_bar=progress_bar)
@@ -667,7 +689,9 @@ def run_dqn_vs_ddqn(
             ddqn_res["training_time_sec"] - dqn_res["training_time_sec"], 4
         ),
         "reward_diff_best20": round(
-            ddqn_res["best_moving_avg_reward_20"] - dqn_res["best_moving_avg_reward_20"], 4
+            ddqn_res["best_moving_avg_reward_20"]
+            - dqn_res["best_moving_avg_reward_20"],
+            4,
         ),
     }
 
