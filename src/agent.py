@@ -4,8 +4,11 @@ DQN & Double DQN (DDQN) Agent Implementation.
 
 from __future__ import annotations
 
+import io
 import math
+import os
 import random
+import time
 from pathlib import Path
 from typing import Any
 
@@ -268,8 +271,29 @@ class DQNAgent:
             "optimization_steps": self.optimization_steps,
             "metadata": metadata or {},
         }
-        torch.save(payload, out_path)
-        return out_path
+        buffer = io.BytesIO()
+        torch.save(payload, buffer)
+        raw_bytes = buffer.getvalue()
+
+        tmp_path = out_path.with_name(f"{out_path.name}.{os.getpid()}.tmp")
+        last_err: Exception | None = None
+        for attempt in range(8):
+            try:
+                tmp_path.write_bytes(raw_bytes)
+                os.replace(tmp_path, out_path)
+                return out_path
+            except (PermissionError, OSError) as exc:
+                last_err = exc
+                time.sleep(0.05 * (attempt + 1))
+            finally:
+                if tmp_path.exists():
+                    try:
+                        tmp_path.unlink()
+                    except OSError:
+                        pass
+
+        assert last_err is not None
+        raise last_err
 
     @classmethod
     def from_checkpoint(

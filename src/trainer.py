@@ -11,6 +11,7 @@ Implements:
 from __future__ import annotations
 
 import json
+import os
 import time
 from pathlib import Path
 from typing import Any
@@ -68,6 +69,7 @@ def _is_episode_success(
 def train_agent(
     config: ExperimentConfig,
     progress_bar: bool = True,
+    leave_progress_bar: bool = True,
 ) -> dict[str, Any]:
     """Train a DQN or DDQN agent and log metrics to Weights & Biases + local JSON."""
     set_global_seeds(config.seed)
@@ -115,6 +117,7 @@ def train_agent(
             tags=config.tags or [config.env_id, config.algo.upper()],
             config=config.to_dict(),
             mode=wb_mode,
+            settings=wandb.Settings(quiet=True),
             reinit=True,
         )
 
@@ -137,7 +140,7 @@ def train_agent(
         iterator = tqdm(
             iterator,
             desc=f"Train {config.env_id} [{config.algo.upper()}]",
-            leave=True,
+            leave=leave_progress_bar,
         )
 
     try:
@@ -199,7 +202,9 @@ def train_agent(
 
             # Save best rolling-average model checkpoint (once warmup window is informative)
             min_ep_for_best = min(20, config.num_episodes)
-            if episode_idx >= min_ep_for_best and avg_rew_20 >= best_moving_avg_reward:
+            if episode_idx >= min_ep_for_best and (
+                avg_rew_20 > best_moving_avg_reward or not best_ckpt_path.exists()
+            ):
                 best_moving_avg_reward = avg_rew_20
                 agent.save(
                     best_ckpt_path,
@@ -454,6 +459,7 @@ def evaluate_agent(
                 "algo": agent.algo,
                 "num_episodes": num_episodes,
             },
+            settings=wandb.Settings(quiet=True),
             reinit=True,
         )
         for idx, (d, r) in enumerate(zip(durations, rewards), start=1):
@@ -473,6 +479,38 @@ def evaluate_agent(
     return summary
 
 
+def _extend_video_final_frame(mp4_path: Path, hold_sec: float) -> None:
+    """Append `hold_sec` seconds of the final frame so goal states are clearly visible."""
+    if hold_sec <= 0:
+        return
+    import imageio.v2 as iio
+
+    reader = iio.get_reader(mp4_path)
+    try:
+        meta = reader.get_meta_data()
+        fps = float(meta.get("fps") or 30.0)
+        frames = [frame for frame in reader]
+    finally:
+        reader.close()
+
+    if not frames:
+        return
+
+    extra_frames = max(1, int(round(fps * hold_sec)))
+    last_frame = frames[-1]
+    tmp_mp4 = mp4_path.with_name(f"{mp4_path.stem}.hold_tmp{mp4_path.suffix}")
+    writer = iio.get_writer(tmp_mp4, fps=fps, macro_block_size=1)
+    try:
+        for frame in frames:
+            writer.append_data(frame)
+        for _ in range(extra_frames):
+            writer.append_data(last_frame)
+    finally:
+        writer.close()
+
+    os.replace(tmp_mp4, mp4_path)
+
+
 def record_agent_video(
     agent_or_checkpoint: DQNAgent | str | Path,
     env_id: str | None = None,
@@ -480,6 +518,7 @@ def record_agent_video(
     num_episodes: int = 1,
     seed: int = 2026,
     name_prefix: str | None = None,
+    hold_final_sec: float = 1.5,
 ) -> dict[str, Any]:
     """Record a trained RL agent in action using Gymnasium's `RecordVideo` wrapper.
 
@@ -530,6 +569,9 @@ def record_agent_video(
         env.close()
 
     mp4_paths = sorted(target_folder.glob(f"{prefix}*.mp4"))
+    if hold_final_sec > 0:
+        for mp4_path in mp4_paths:
+            _extend_video_final_frame(mp4_path, hold_final_sec)
     total_kb = sum(p.stat().st_size for p in mp4_paths) / 1024.0
 
     return {
@@ -540,6 +582,48 @@ def record_agent_video(
         "episode_durations": recorded_durations,
         "total_size_kb": round(total_kb, 2),
     }
+
+
+def _load_completed_run_if_exists(config: ExperimentConfig) -> dict[str, Any] | None:
+    """Return previously saved training JSON if a completed run matches `config`."""
+    run_slug = _build_run_slug(config)
+    history_json_path = Path(config.results_dir) / f"{run_slug}_train.json"
+    best_ckpt_path = Path(config.checkpoints_dir) / f"{run_slug}_best.pt"
+    if not history_json_path.exists() or not best_ckpt_path.exists():
+        return None
+    try:
+        with history_json_path.open("r", encoding="utf-8") as f:
+            data = json.load(f)
+        saved_cfg = data.get("config", {})
+        episodes_logged = len(data.get("history", {}).get("episode", []))
+        if episodes_logged != config.num_episodes:
+            return None
+        for key in ("env_id", "algo", "gamma", "eps_decay", "lr", "memory_size", "batch_size"):
+            if saved_cfg.get(key) != getattr(config, key):
+                return None
+        return data
+    except Exception:
+        return None
+
+
+def _format_ablation_summary_line(
+    run_idx: int,
+    total_runs: int,
+    label: str,
+    cfg: ExperimentConfig,
+    run_res: dict[str, Any],
+    resumed: bool,
+) -> str:
+    """Format a compact 1-line ablation run summary including all 5 swept hyperparameters."""
+    status_tag = " (resumed)" if resumed else ""
+    return (
+        f"[{run_idx:2d}/{total_runs}] {label}{status_tag} | "
+        f"gamma={cfg.gamma}, eps_decay={cfg.eps_decay}, lr={cfg.lr}, "
+        f"memory_size={cfg.memory_size}, batch_size={cfg.batch_size} -> "
+        f"best_rew20={run_res['best_moving_avg_reward_20']:.2f} | "
+        f"final_rew20={run_res['final_moving_avg_reward_20']:.2f} | "
+        f"{run_res['training_time_sec']:.1f}s"
+    )
 
 
 def run_hyperparameter_ablations(
@@ -553,6 +637,7 @@ def run_hyperparameter_ablations(
     results_dir: str = "results",
     num_episodes_override: int | None = None,
     progress_bar: bool = True,
+    skip_existing: bool = True,
 ) -> dict[str, Any]:
     """Run controlled One-Factor-At-A-Time sweeps across all 5 required hyperparameters.
 
@@ -578,9 +663,28 @@ def run_hyperparameter_ablations(
         **base_Overrides,
     )
     grid = load_ablation_grid(env_id=env_id, ablations_path=ablations_path)
+    total_runs = 1 + sum(
+        1
+        for param_name, values in grid.items()
+        for val in values
+        if float(val) != float(getattr(baseline_cfg, param_name))
+    )
+    run_counter = 1
 
-    # Execute baseline once
-    baseline_result = train_agent(baseline_cfg, progress_bar=progress_bar)
+    # Execute baseline once (or reuse if already completed on disk)
+    baseline_result = (
+        _load_completed_run_if_exists(baseline_cfg) if skip_existing else None
+    )
+    baseline_resumed = baseline_result is not None
+    if baseline_result is None:
+        baseline_result = train_agent(
+            baseline_cfg, progress_bar=progress_bar, leave_progress_bar=False
+        )
+    print(
+        _format_ablation_summary_line(
+            run_counter, total_runs, "baseline", baseline_cfg, baseline_result, baseline_resumed
+        )
+    )
 
     sweeps_by_param: dict[str, list[dict[str, Any]]] = {}
     best_hyperparams: dict[str, float | int] = {}
@@ -597,6 +701,7 @@ def run_hyperparameter_ablations(
                 entry["is_baseline"] = True
                 param_runs.append(entry)
             else:
+                run_counter += 1
                 val_tag = str(val).replace(".", "p")
                 variant_cfg = baseline_cfg.with_overrides(
                     **{
@@ -610,14 +715,37 @@ def run_hyperparameter_ablations(
                         ],
                     }
                 )
-                run_res = train_agent(variant_cfg, progress_bar=progress_bar)
+                run_res = (
+                    _load_completed_run_if_exists(variant_cfg) if skip_existing else None
+                )
+                resumed = run_res is not None
+                if run_res is None:
+                    run_res = train_agent(
+                        variant_cfg, progress_bar=progress_bar, leave_progress_bar=False
+                    )
+                print(
+                    _format_ablation_summary_line(
+                        run_counter,
+                        total_runs,
+                        f"{param_name}={val}",
+                        variant_cfg,
+                        run_res,
+                        resumed,
+                    )
+                )
                 run_res["swept_param"] = param_name
                 run_res["swept_value"] = val
                 run_res["is_baseline"] = False
                 param_runs.append(run_res)
 
         sweeps_by_param[param_name] = param_runs
-        best_entry = max(param_runs, key=lambda r: r["best_moving_avg_reward_20"])
+        best_entry = max(
+            param_runs,
+            key=lambda r: (
+                r["final_moving_avg_reward_20"],
+                r["best_moving_avg_reward_20"],
+            ),
+        )
         best_hyperparams[param_name] = best_entry["swept_value"]
 
     summary_out: dict[str, Any] = {

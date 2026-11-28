@@ -33,9 +33,9 @@
     "checkpoints_dir": "checkpoints",
     "results_dir": "results"
   },
-  "training_time_sec": 237.0902,
+  "training_time_sec": 202.8982,
   "total_env_steps": 44208,
-  "steps_per_sec": 186.46,
+  "steps_per_sec": 217.88,
   "best_moving_avg_reward_20": -77.05,
   "final_moving_avg_reward_20": -77.15,
   "final_moving_avg_duration_20": 78.15,

@@ -1,0 +1,7 @@
+Environment,Algorithm,Tests,Mean Duration,Std Duration,Median Duration,IQR Duration,Min Duration,Max Duration,Mean Reward,Success Rate (%)
+CartPole-v1,DDQN,100,500.0,0.0,500.0,0.0,500,500,500.0,100.0
+CartPole-v1,DQN,100,9.32,0.811,9.0,1.0,8,11,9.32,0.0
+Acrobot-v1,DDQN,100,85.43,25.404,81.0,15.0,63,273,-84.43,100.0
+Acrobot-v1,DQN,100,181.06,83.4,159.5,50.5,101,500,-180.09,97.0
+MountainCar-v0,DDQN,100,104.29,11.369,110.0,24.0,83,114,-104.29,100.0
+MountainCar-v0,DQN,100,120.12,30.79,115.0,66.0,83,200,-120.12,99.0

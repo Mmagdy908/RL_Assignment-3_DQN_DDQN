@@ -286,9 +286,15 @@ def plot_hyperparameter_ablations(
             ls = "-" if run.get("is_baseline") else "--"
             ax.plot(ep, avg_r, linewidth=lw, linestyle=ls, label=tag)
 
-        best_run = max(runs, key=lambda r: r["best_moving_avg_reward_20"])
+        best_run = max(
+            runs,
+            key=lambda r: (
+                r["final_moving_avg_reward_20"],
+                r["best_moving_avg_reward_20"],
+            ),
+        )
         best_bars_labels.append(f"{param_name}\n({best_run['swept_value']})")
-        best_bars_scores.append(float(best_run["best_moving_avg_reward_20"]))
+        best_bars_scores.append(float(best_run["final_moving_avg_reward_20"]))
 
         ax.set_title(pretty_title, fontweight="bold")
         ax.set_xlabel("Episode")
@@ -313,8 +319,10 @@ def plot_hyperparameter_ablations(
             fontsize=9,
             fontweight="bold",
         )
-    ax_summary.set_title("Best Value Peak Return per Hyperparameter", fontweight="bold")
-    ax_summary.set_ylabel("Best 20-Ep Moving Avg Return")
+    ax_summary.set_title(
+        "Best Value Sustained Return per Hyperparameter", fontweight="bold"
+    )
+    ax_summary.set_ylabel("Final 20-Ep Moving Avg Return")
 
     fig.suptitle(
         f"Question 3 — Hyperparameter Sensitivity Study on {env_id} ({algo})",

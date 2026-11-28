@@ -1,6 +1,6 @@
 # Tuned Baseline Hyperparameters per Classical Environment
 # Middle values of `configs/ablations.yaml` match these baselines so the
-# 5-hyperparameter OFAT study reuses the baseline run without duplicate compute.
+# 5-hyperparameter study reuses the baseline run without duplicate compute.
 
 CartPole-v1:
   num_episodes: 350
